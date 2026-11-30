@@ -9,7 +9,7 @@ Jamie
 '''
 from pathlib import Path
 
-# ---------------------------------------------------------------- paths
+# ---------------------------------------------------------------- PATHS
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_DIR / "data" / "complete_data"     # one sub-folder per class
 OUTPUT_DIR = PROJECT_DIR / "outputs"
@@ -21,16 +21,16 @@ RESULTS_DIR = OUTPUT_DIR / "results"                  # written by evaluate.py /
 # so both pipelines are tested on exactly the same images.
 SPLIT_FILE = OUTPUT_DIR / "deep" / "index.csv"
 
-# ---------------------------------------------------------------- classes
+# ---------------------------------------------------------------- CLASSES
 CLASSES = ["Academic_Art", "Art_Nouveau", "Baroque", "Expressionism", "Japanese_Art",
            "Neoclassicism", "Primitivism", "Realism", "Renaissance", "Rococo",
            "Romanticism", "Symbolism", "Western_Medieval"]
 
-# ---------------------------------------------------------------- preprocessing
+# ---------------------------------------------------------------- FOR PREPROCESSING
 BORDER_CROP = 0.04      # DEFAULT VALUE: 0.04
 MAX_SIDE = 512          # DEFAULT VALUE: 512
 
-# ---------------------------------------------------------------- feature groups
+# ---------------------------------------------------------------- FEATS
 # Order matters: this is the order used when building the feature matrix.
 # Each group is stored separately so we can switch groups on/off (ablation).
 FEATURE_GROUPS = [
@@ -48,11 +48,11 @@ FEATURE_GROUPS = [
 # Groups that are histograms: we take the square root of these (Hellinger mapping)
 HISTOGRAM_GROUPS = ["colour_hist", "bovw", "bovw_grid"]
 
-# ---------------------------------------------------------------- bag of visual words (bovw.py)
+# ---------------------------------------------------------------- BOVW STUFF
 BOVW_WORDS = 500          # Default value: 500
 BOVW_MAX_POINTS = 600     # Default value: 600
 BOVW_VOCAB_IMAGES = 3000  # Default value: 3000
 
-# ---------------------------------------------------------------- evaluation
+# ---------------------------------------------------------------- EVAL
 RANDOM_SEED = 42
 CV_FOLDS = 3            # cross-validation folds on the training set

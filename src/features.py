@@ -1,4 +1,6 @@
-## Basically all preprocessing
+## Basically all preprocessing according t olectures
+# most should return descriptions
+# function to run all is at the bottom 
 import cv2
 import numpy as np
 
@@ -19,7 +21,7 @@ def load_and_preprocess(path):
 
 
     # Resize so the longer side is MAX_SIDE
-    # and then scale
+    # And then scale
     h, w = img.shape[:2]
     scale = MAX_SIDE / max(h, w)
     interp = cv2.INTER_AREA if scale < 1 else cv2.INTER_LINEAR
@@ -68,10 +70,10 @@ def global_statistics(bgr, hsv, aspect_ratio):
         s.mean(), s.std(),
         v.mean(), v.std(),
         v_p5, v_p50, v_p95,
-        (v < 0.2).mean(),          # fraction of very dark pixels  (Baroque)
-        (v > 0.8).mean(),          # fraction of very bright pixels (Rococo)
+        (v < 0.2).mean(),          # fraction of very dark pixels  
+        (v > 0.8).mean(),          # fraction of very bright pixels 
         colourfulness,
-        np.log(aspect_ratio),      # log so that 2:1 and 1:2 are symmetric
+        np.log(aspect_ratio),      # so that 2:1 and 1:2 are symmetric
         (s > 0.5).mean(),          # fraction of strongly saturated pixels
     ])
 
@@ -100,21 +102,24 @@ def edge_density(edges):
 
 
 def gradient_orientation_histogram(grey_f, bins=8):
-    """Sobel gradient directions (L6), weighted by gradient magnitude.
-    Orientations are taken modulo 180 deg (an edge has no 'direction')."""
+    # apply sobel shi
+
     gx = cv2.Sobel(grey_f, cv2.CV_32F, 1, 0, ksize=3)
     gy = cv2.Sobel(grey_f, cv2.CV_32F, 0, 1, ksize=3)
     magnitude, angle = cv2.cartToPolar(gx, gy, angleInDegrees=True)
+
+    # mod 180 to add together opposites
     hist, _ = np.histogram(angle % 180, bins=bins, range=(0, 180), weights=magnitude)
     return hist / (hist.sum() + 1e-6)
 
 
 def multiscale_gradient_stats(grey_f, sigmas=(1, 2, 4)):
-    """Gradient magnitude mean/std after Gaussian smoothing at 3 scales (CV15
-    scale space). Fine brushwork disappears at large sigma; big shapes do not."""
+    # get mean and std
+    # under gaussian blurred input for each sigma (default 3) 
     features = []
     for sigma in sigmas:
         smooth = cv2.GaussianBlur(grey_f, (0, 0), sigma)
+        # fine brushwork disappears at large sigma, big shapes are kept/
         gx = cv2.Sobel(smooth, cv2.CV_32F, 1, 0, ksize=3)
         gy = cv2.Sobel(smooth, cv2.CV_32F, 0, 1, ksize=3)
         magnitude = cv2.magnitude(gx, gy)
@@ -123,51 +128,43 @@ def multiscale_gradient_stats(grey_f, sigmas=(1, 2, 4)):
 
 
 def fourier_texture(grey_f, size=256):
-    """Fourier power spectrum (L3) split into 6 frequency bands + 4 orientation
-    sectors. Each value is the fraction of the total power. High-frequency
-    energy = visible brushwork / fine detail.
+    # Gets fourier power spectrum
 
-    A centred square crop is used so frequencies mean the same thing in every image.
-    """
     h, w = grey_f.shape
     side = min(h, w)
     y0, x0 = (h - side) // 2, (w - side) // 2
     patch = cv2.resize(grey_f[y0:y0 + side, x0:x0 + side], (size, size), interpolation=cv2.INTER_AREA)
 
     patch = patch - patch.mean()
-    patch = patch * np.outer(np.hanning(size), np.hanning(size))   # window: avoid fake edges at the border
-    power = np.abs(np.fft.fft2(patch)) ** 2
-
+    patch = patch * np.outer(np.hanning(size), np.hanning(size))   # window omits fake edges?
+                                                                # That is the point.
+                                                                 # shii ok thanks bro
+    power = np.abs(np.fft.fft2(patch)) ** 2 # 
     fy, fx = np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size), indexing="ij")
-    radius = np.hypot(fx, fy)                      # cycles per pixel, 0 .. ~0.7
-    angle = np.rad2deg(np.arctan2(fy, fx)) % 180   # orientation of the frequency
+    radius = np.hypot(fx, fy)                      # cycles per pixel (0 .. ~0.7)
+    angle = np.rad2deg(np.arctan2(fy, fx)) % 180 
 
-    valid = (radius > 0.01) & (radius <= 0.5)      # ignore DC / lowest frequencies and corners
+    valid = (radius > 0.01) & (radius <= 0.5) # ignore DC / lowest frequencies and corners
     total = power[valid].sum() + 1e-12
 
-    band_edges = [0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.5]
+    band_edges = [0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.5] #of which 6 are used
     bands = [power[valid & (radius > lo) & (radius <= hi)].sum() / total
              for lo, hi in zip(band_edges[:-1], band_edges[1:])]
 
-    # Sectors centred on 0, 45, 90, 135 degrees
+    centres = (0, 45, 90, 135)
     shifted = (angle + 22.5) % 180
     sectors = [power[valid & (shifted >= a) & (shifted < a + 45)].sum() / total
-               for a in (0, 45, 90, 135)]
+               for a in centres]
     return np.array(bands + sectors)
 
 
-# =====================================================================
-# Group C: line structure  (L8-L9 Hough transform)
-# =====================================================================
 def hough_line_features(edges):
-    """Straight lines found by the probabilistic Hough transform on the Canny map.
-    Returns: lines per 10k pixels, straight-line length / edge pixels,
-    and the length share of horizontal, vertical and diagonal lines."""
+# FIND LINES WITH HOUGH
     h, w = edges.shape
     lines = cv2.HoughLinesP(edges, rho=1, theta=np.pi / 180, threshold=50,
                             minLineLength=int(0.05 * max(h, w)), maxLineGap=5)
-    if lines is None:   # about 3 % of the paintings have no straight lines
-        return np.zeros(5)
+    if lines is None:   # just checked and found
+        return np.zeros(5) # about 3 % of the paintings have no straight lines
 
     x1, y1, x2, y2 = lines[:, 0, :].T.astype(np.float32)
     lengths = np.hypot(x2 - x1, y2 - y1)
@@ -179,50 +176,45 @@ def hough_line_features(edges):
     total_length = lengths.sum()
 
     return np.array([
-        len(lines) / (h * w) * 1e4,
-        min(total_length / ((edges > 0).sum() + 1), 5.0),   # capped: overlapping segments can exceed 1
-        lengths[horizontal].sum() / total_length,
-        lengths[vertical].sum() / total_length,
-        lengths[diagonal].sum() / total_length,
+        len(lines) / (h * w) * 1e4, # lines / 10k pxels 
+        min(total_length / ((edges > 0).sum() + 1), 5.0), # straight-line length over edge pixels 
+        lengths[horizontal].sum() / total_length, # length of hor
+        lengths[vertical].sum() / total_length, #vert
+        lengths[diagonal].sum() / total_length, # and diagonal lines
     ])
 
 
-# =====================================================================
-# Group D: interest points  (CV15 Harris & Stephens, Difference-of-Gaussian)
-# =====================================================================
 def harris_features(grey_f):
-    """Harris corners: threshold the response, keep 3x3 local maxima (CV15).
-    Returns corner density, mean and std of log corner strength."""
+    # harris corner stuff
     response = cv2.cornerHarris(grey_f, blockSize=2, ksize=3, k=0.04)
     local_max = response == cv2.dilate(response, np.ones((3, 3), np.uint8))
     corners = (response > 0.01 * response.max()) & local_max
     strength = np.log10(response[corners] + 1e-12)
     h, w = grey_f.shape
     return np.array([corners.sum() / (h * w) * 1e4, strength.mean(), strength.std()])
-
+    # (corner density, mean and std of log corner strength.)
 
 def dog_blob_features(grey_u8):
-    """DoG blob detector (CV15): extrema in a Difference-of-Gaussian scale space.
-    Returns blob counts per 10k pixels in 5 size ranges = brushstroke-size distribution."""
     sizes = [kp.size for kp in SIFT.detect(grey_u8, None)]
     counts, _ = np.histogram(sizes, bins=[0, 4, 8, 16, 32, np.inf])
     h, w = grey_u8.shape
     return counts / (h * w) * 1e4
-
+    # basically brushstroke-size distribution.
 
 # =====================================================================
 # Group E: regions  (CV13 k-means segmentation + connected components, CV14 shape)
 # =====================================================================
 def region_features(bgr, k=8, work_side=128, top_n=10):
-    """Segment the image by k-means colour clustering in Lab (CV13), split each
-    cluster into connected components (8-connectivity, CV13), then describe them
-    with CV14 shape measures.
+    # K-means clustered into connected components and described
+    # Update: raised from 4 to 8 connectivity
 
-    Returns 6 numbers: number of regions, largest-region fraction, median region
+    """
+    Returns: number of regions, largest-region fraction, median region
     fraction, mean compactness and irregularity of the largest regions, and the
     share of the most common colour cluster.
     """
-    # Work on a small copy: k-means on 260k pixels per image would be slow
+
+    # images are large so scaled before k-means
     h, w = bgr.shape[:2]
     scale = work_side / max(h, w)
     small = cv2.resize(bgr, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
@@ -235,8 +227,8 @@ def region_features(bgr, k=8, work_side=128, top_n=10):
     n_pixels = labels.size
     min_area = max(4, int(0.001 * n_pixels))   # ignore regions smaller than 0.1 % of the image
 
-    # Connected components of every colour cluster
-    regions = []   # (area, mask of that component)
+    # connected components per colour cluster
+    regions = []   #  in (area, mask)
     for cluster in range(k):
         mask = (labels == cluster).astype(np.uint8)
         n, comp, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -247,12 +239,12 @@ def region_features(bgr, k=8, work_side=128, top_n=10):
 
     areas = np.array([a for a, _ in regions], dtype=np.float32)
 
-    # Shape measures for the largest regions only (CV14)
+    # shape measures for largest regions
     compactness, irregularity = [], []
     for area, mask in sorted(regions, key=lambda r: r[0], reverse=True)[:top_n]:
         contours, _ = cv2.findContours(mask.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
         perimeter = sum(cv2.arcLength(c, closed=True) for c in contours)
-        compactness.append(4 * np.pi * area / (perimeter ** 2 + 1e-6))       # 1 for a circle
+        compactness.append(4 * np.pi * area / (perimeter ** 2 + 1e-6))       # 1 for circle
         ys, xs = np.nonzero(mask)
         max_r2 = ((xs - xs.mean()) ** 2 + (ys - ys.mean()) ** 2).max()
         irregularity.append(np.pi * max_r2 / area)                           # 1 for a disc, larger = spread out
@@ -269,9 +261,7 @@ def region_features(bgr, k=8, work_side=128, top_n=10):
     ])
 
 
-# =====================================================================
-# Run everything
-# =====================================================================
+# --- Run everything ---
 def extract_features(path):
     bgr, aspect_ratio = load_and_preprocess(path)
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
