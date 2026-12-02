@@ -1,4 +1,5 @@
-"""Shared helpers used by train.py, evaluate.py and ablation.py:
+"""
+bunch of helpersused by train.py, evaluate.py and ablation.py:
 
 - load the saved features
 - build the feature matrix X from a chosen list of feature groups
@@ -20,21 +21,15 @@ from sklearn.svm import SVC
 from config import FEATURES_FILE, HISTOGRAM_GROUPS, RANDOM_SEED, SPLIT_FILE
 
 
-# ---------------------------------------------------------------- data
 def load_features():
-    """Load outputs/features.npz into a plain dict."""
     data = np.load(FEATURES_FILE)
     return {key: data[key] for key in data.files}
 
 
 def build_matrix(data, groups):
-    """Concatenate the chosen feature groups into one matrix X.
-
-    Histogram groups get a square root (Hellinger mapping): this makes Euclidean
-    distance between histograms behave better. It has no fitted parameters, so
-    it cannot leak information between train and test.
-
-    Returns X and the list of group sizes (needed for GroupWeighter).
+    """
+    concatenate chosen feature groups into one matrix X.
+    returns X and the list of group sizes (needed for GroupWeighter).
     """
     blocks, sizes = [], []
     for group in groups:
@@ -47,12 +42,11 @@ def build_matrix(data, groups):
 
 
 def split_indices(data):
-    """Fixed train/test split (80/20). Always returns the same indices.
+    # train test split (currently 80/20)
+    #  test images are markes 'test in SPLIT_FILE and all else is train
+    # returned indices are always same
 
-    The test images are the ones marked 'test' in SPLIT_FILE, so the traditional
-    and deep pipelines are compared on exactly the same test set. Everything else
-    is training data (hyper-parameters are tuned by cross-validation on it).
-    """
+
     index = pd.read_csv(SPLIT_FILE)
     test_images = set(index.loc[index["split13"] == "test", "rel_path"])
     image_names = [f"{Path(p).parent.name}/{Path(p).name}" for p in data["paths"]]   # "Class/file.jpg"
@@ -61,9 +55,9 @@ def split_indices(data):
     return indices[~is_test], indices[is_test]
 
 
-# ---------------------------------------------------------------- pipeline
 class GroupWeighter(BaseEstimator, TransformerMixin):
-    """Multiply each feature group by 1/sqrt(group size).
+    """
+    Multiply each feature group by 1/sqrt(group size).
 
     After standardisation every column has variance 1, so a 128-dim group would
     otherwise count 128 times more than a 1-dim one in distances and PCA.
@@ -83,19 +77,19 @@ class GroupWeighter(BaseEstimator, TransformerMixin):
 
 CLASSIFIERS = {
     "knn": KNeighborsClassifier(),
-    "svm": SVC(kernel="rbf", cache_size=1000),   # bigger kernel cache = faster on large data
+    "svm": SVC(kernel="rbf", cache_size=1000),  # DEFAULT CACHE SIZE: 1000
     "rf": RandomForestClassifier(n_estimators=500, random_state=RANDOM_SEED, n_jobs=-1),
 }
 
-# Hyper-parameters tried by GridSearchCV in train.py.
-# 'pca' = 'passthrough' means "no PCA"; PCA(0.95) keeps 95 % of the variance.
+# hyperparams tried by GridSearchCV in train.py.
+# note: 'pca' = 'passthrough' means "no PCA"; PCA(0.95) keeps 95 % of the variance.
 PARAM_GRIDS = {
     "knn": {
         "pca": ["passthrough", PCA(n_components=0.95, random_state=RANDOM_SEED)],
         "clf__n_neighbors": [1, 3, 5, 9, 15, 25],
         "clf__weights": ["uniform", "distance"],
     },
-    "svm": {   # small grid: an RBF SVM on ~34k images takes minutes per fit
+    "svm": {   # small grid: an RBF SVM on ~34k images takes like minutes per fit
         "pca": ["passthrough"],
         "clf__C": [3, 10, 30],
         "clf__gamma": ["scale"],
@@ -108,11 +102,6 @@ PARAM_GRIDS = {
 
 
 def make_pipeline(model_name, group_sizes):
-    """Standardise -> weight groups -> (PCA) -> classifier.
-
-    Everything is inside one Pipeline, so during cross-validation the scaler
-    and PCA are fitted on the training folds only (no data leakage).
-    """
     return Pipeline([
         ("scale", StandardScaler()),
         ("weight", GroupWeighter(group_sizes)),

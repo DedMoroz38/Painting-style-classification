@@ -1,15 +1,21 @@
-"""Step 4: ablation study, i.e. which feature groups actually help?
+"""
 
-Uses k-fold CV on the TRAINING split only (the test split is never touched),
-with one fixed classifier so that only the features change between rows.
+study on which feature groups actually help
 
-Part 1, "build-up": add feature groups one step at a time (plan section 6).
-Part 2, "leave-one-out": all groups, minus one group at a time.
+kfold CV on the training split
+with one fixed classifier so that only the features change between rows
+"""
+
+"""
+ - add featyre groups one by one (build-up)
+ - and then do the "leave one out" thing (all groups - 1 group at a time)
+
+ use:
 
     python src/ablation.py              # RBF-SVM (C=10, gamma='scale')
     python src/ablation.py --model knn  # kNN (k=9, distance-weighted)
 
-Writes outputs/results/ablation_<model>.csv
+and it writes to  outputs/results/ablation_<model>.csv
 """
 import argparse
 
@@ -19,13 +25,14 @@ from sklearn.model_selection import StratifiedKFold, cross_val_score
 from config import CV_FOLDS, FEATURE_GROUPS, RANDOM_SEED, RESULTS_DIR
 from dataset import build_matrix, load_features, make_pipeline, split_indices
 
-# Fixed (not tuned) settings, so each row is a fair comparison
+# Fixed (not tuned) settings so each row is a fair comparison
 FIXED_PARAMS = {
     "svm": {"clf__C": 10, "clf__gamma": "scale"},
     "knn": {"clf__n_neighbors": 9, "clf__weights": "distance"},
 }
 
-# Build-up order from the plan: each step adds groups to the previous one
+# build-up order from the plan
+# each step adds groups to the previous one
 BUILD_UP = [
     ("1 colour histogram", ["colour_hist"]),
     ("2 + colour stats & grid", ["global_stats", "colour_grid"]),

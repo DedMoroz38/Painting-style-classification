@@ -31,8 +31,7 @@ BORDER_CROP = 0.04      # DEFAULT VALUE: 0.04
 MAX_SIDE = 512          # DEFAULT VALUE: 512
 
 # ---------------------------------------------------------------- FEATS
-# Order matters: this is the order used when building the feature matrix.
-# Each group is stored separately so we can switch groups on/off (ablation).
+# DO NOT CHANGE ORDER (for the sake of the feature matrix)
 FEATURE_GROUPS = [
     "colour_hist",      # A  joint HSV histogram                        (CV13)
     "global_stats",     # A  colour statistics + aspect ratio           (CV10, L4)
@@ -45,7 +44,8 @@ FEATURE_GROUPS = [
     "bovw_grid",        # F  same, per 2x2 grid cell = spatial pyramid  (CV13 grid idea)
 ]
 
-# Groups that are histograms: we take the square root of these (Hellinger mapping)
+# groups that are histograms
+# # we take the square root of these (Hellinger mapping)
 HISTOGRAM_GROUPS = ["colour_hist", "bovw", "bovw_grid"]
 
 # ---------------------------------------------------------------- BOVW STUFF
@@ -55,4 +55,4 @@ BOVW_VOCAB_IMAGES = 3000  # Default value: 3000
 
 # ---------------------------------------------------------------- EVAL
 RANDOM_SEED = 42
-CV_FOLDS = 3            # cross-validation folds on the training set
+CV_FOLDS = 3            # cross-validation

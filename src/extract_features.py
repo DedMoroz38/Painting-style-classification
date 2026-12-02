@@ -12,7 +12,7 @@ GROUPS = [g for g in FEATURE_GROUPS if not g.startswith("bovw")]
 
 
 def main():
-    # 1 Find all images
+    # find all imgs
     paths, labels = [], []
     for label, class_name in enumerate(CLASSES):
         folder = DATA_DIR / class_name # since class name = folder name get folder name
@@ -21,7 +21,7 @@ def main():
             labels.append(label)
     print(f"Found {len(paths)} images")
 
-    # 2 Compute faetures of each image
+    # compute faetures per image
     features = {group: [] for group in GROUPS}
     for i, path in enumerate(paths):
         image_features = extract_features(path)
@@ -30,7 +30,7 @@ def main():
         if (i + 1) % 500 == 0:
             print(f"  {i + 1}/{len(paths)} images done")
 
-    # 3. Save
+    # Save
     #one matrix per feature group 
     arrays = {group: np.array(features[group], dtype=np.float32) for group in GROUPS}
     arrays["labels"] = np.array(labels)

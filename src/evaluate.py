@@ -6,8 +6,9 @@
 
     
 # find all results in RESULTS_DIR
-# function names should be self explanatory but the overview is:
 '''
+function names should be self explanatory but the overview is:
+
 1. report.txt gives basic metrics : acc, precision, recall, F1 per class, and macro F1
 2. row-normalised confusion matrix png file
 3. wrong predictions shown in misclassified.png

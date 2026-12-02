@@ -6,7 +6,7 @@ import numpy as np
 
 from config import BORDER_CROP, MAX_SIDE
 
-SIFT = cv2.SIFT_create()   # used only as a DoG keypoint detector (CV15), not for SIFT descriptors
+SIFT = cv2.SIFT_create()   # used only as a DoG keypoint detector but not for SIFT descriptors
 
 
 # Preprocessing
@@ -201,12 +201,9 @@ def dog_blob_features(grey_u8):
     return counts / (h * w) * 1e4
     # basically brushstroke-size distribution.
 
-# =====================================================================
-# Group E: regions  (CV13 k-means segmentation + connected components, CV14 shape)
-# =====================================================================
 def region_features(bgr, k=8, work_side=128, top_n=10):
     # K-means clustered into connected components and described
-    # Update: raised from 4 to 8 connectivity
+    # Update: i raised from 4 to 8 connectivity
 
     """
     Returns: number of regions, largest-region fraction, median region
@@ -225,7 +222,7 @@ def region_features(bgr, k=8, work_side=128, top_n=10):
     _, labels, _ = cv2.kmeans(lab, k, None, criteria, 1, cv2.KMEANS_PP_CENTERS)
     labels = labels.reshape(small.shape[:2])
     n_pixels = labels.size
-    min_area = max(4, int(0.001 * n_pixels))   # ignore regions smaller than 0.1 % of the image
+    min_area = max(4, int(0.001 * n_pixels))   
 
     # connected components per colour cluster
     regions = []   #  in (area, mask)
